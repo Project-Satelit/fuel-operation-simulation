@@ -1,8 +1,44 @@
-// ai.js - Modul Integrasi Asisten Teknik AI Gemini SCADA
+// ai.js - Modul Integrasi Asisten Teknik AI Gemini SCADA (Terkoreksi)
 
-const apiKey = ""; // Kunci API otomatis terhubung di lingkungan runtime
+// 🔑 MASUKKAN API KEY GEMINI ANDA DI SINI:
+const apiKey = import os
+from google import genai
+
+client = genai.Client(
+    api_key=os.environ.get("GEMINI_API_KEY"),
+)
+
+tools = [
+    {
+        'type': 'google_search',
+    },
+]
+
+generation_config = {
+    'temperature': 1,
+    'max_output_tokens': 65536,
+    'top_p': 0.95,
+    'thinking_level': 'high',
+}
+
+interaction = client.interactions.create(
+    model='models/gemini-3-flash-preview',
+    input='',
+    tools=tools,
+    generation_config=generation_config,
+)
+
+print(interaction.steps[-1])
+
+
+; 
 
 async function fetchGeminiAPI(promptText) {
+    // Pengecekan awal jika API Key belum diisi
+    if (!apiKey || apiKey === "MASUKKAN_API_KEY_ANDA_DI_SINI") {
+        return "⚠️ API Key Gemini belum dikonfigurasi. Silakan masukkan API Key Google AI Studio Anda di dalam file ai.js agar asisten AI dapat merespons.";
+    }
+
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
     const systemInstruction = `Anda adalah Asisten Teknik Pakar SCADA dan Perpipaan Fuel PT Semut. Berikan jawaban yang sangat singkat (maksimal 3 kalimat), praktis, dan berfokus pada analisis teknis perpipaan fluida (Ebsray V40, PRV 4 Bar, PS-1 Trip 4.1 Bar, Truk 5000L). Gunakan Bahasa Indonesia.`;
 
@@ -11,8 +47,8 @@ async function fetchGeminiAPI(promptText) {
         systemInstruction: { parts: [{ text: systemInstruction }] }
     };
 
-    const delays = [1000, 2000, 4000, 8000, 16000];
-    for (let i = 0; i < 5; i++) {
+    const delays = [1000, 2000, 4000];
+    for (let i = 0; i < delays.length; i++) {
         try {
             const response = await fetch(endpoint, {
                 method: 'POST',
@@ -22,13 +58,16 @@ async function fetchGeminiAPI(promptText) {
             if (response.ok) {
                 const data = await response.json();
                 return data.candidates?.[0]?.content?.parts?.[0]?.text || "Maaf, tidak dapat memproses analisis AI.";
+            } else {
+                const errData = await response.json();
+                console.error("API Error:", errData);
             }
         } catch (err) {
-            // Retry
+            console.error("Network Error:", err);
         }
         await new Promise(r => setTimeout(r, delays[i]));
     }
-    return "Koneksi ke server AI gagal setelah beberapa kali percobaan.";
+    return "Koneksi ke server AI gagal. Periksa kembali API Key Anda atau koneksi internet.";
 }
 
 function appendChatMessage(sender, text, isAi = false) {
